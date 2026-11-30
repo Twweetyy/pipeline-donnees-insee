@@ -3,7 +3,8 @@
 Chaque valeur est une formule Excel qui pointe vers les onglets thématiques du classeur :
 - effectif : somme des IRIS ;
 - part / taux : somme du numérateur / somme du dénominateur (jamais une moyenne de taux) ;
-- fixe : valeur écrite en dur (revenus Filosofi 2021, dont les onglets ne sont plus dans le classeur).
+- fixe : valeur écrite en dur (revenus Filosofi 2021, dont les onglets ne sont plus dans le classeur) ;
+- qpv : renvoi vers une cellule de l'onglet « QPV » (population en quartiers prioritaires, Roubaix seulement).
 Un indicateur dont l'onglet ou la colonne manque est simplement omis.
 """
 import re
@@ -11,6 +12,8 @@ import unicodedata
 
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+
+from .qpv import CELLULES as CELLULES_QPV, NOM_ONGLET as NOM_ONGLET_QPV
 
 NOM_ONGLET = "Portrait Roubaix"
 BLEU, GRIS, BLANC = "1F4E78", "595959", "FFFFFF"
@@ -27,7 +30,7 @@ SOURCES = {
 # (titre, couleur, couleur claire, description)
 BLOCS = [
     ("Démographie", "2E75B6", "DEEAF6",
-     "Population, densité, âges, sexe, nationalité, ménages et familles (monoparentales, nombreuses)."),
+     "Population, population en quartiers prioritaires (QPV), densité, âges, sexe, nationalité, ménages et familles (monoparentales, nombreuses)."),
     ("Emploi et formation", "C55A11", "FBE5D6",
      "Activité, emploi, chômage, diplômes de la population non scolarisée et demandeurs d'emploi."),
     ("Revenus et prestations", "7030A0", "EADCF4",
@@ -40,8 +43,11 @@ BLOCS = [
 # Indicateurs : (bloc, libellé, onglet, calcul, colonnes, format)
 #   somme : colonnes = [colonne]           ratio : colonnes = ([numérateurs], [dénominateurs])
 #   fixe : onglet = source affichée, colonnes = (valeur, territoire)
+#   qpv : colonnes = clé de CELLULES_QPV (cellule de l'onglet « QPV »)
 INDICATEURS = [
     ("Démographie", "Habitants", "POP", "somme", ["Population"], "entier"),
+    ("Démographie", "Habitants en quartier prioritaire (QPV 2024-2030)", "QPV", "qpv", "population_qpv", "entier"),
+    ("Démographie", "Part des habitants vivant en QPV", "QPV", "qpv", "part_qpv", "pct"),
     ("Démographie", "Habitants au km²", "POP", "ratio", (["Population"], ["Superficie en km²"]), "entier"),
     ("Démographie", "Moins de 20 ans", "POP", "ratio", (["Pop 0-19 ans"], ["Population"]), "pct"),
     ("Démographie", "65 ans ou plus", "POP", "ratio", (["Pop 65 ans ou plus"], ["Population"]), "pct"),
@@ -125,6 +131,8 @@ NOTES_MEL = [
 NOTES = [
     "Les parts et taux sont recalculés sur Roubaix entière (somme des IRIS), pas en moyenne des IRIS.",
     "Les valeurs sont des formules : elles suivent les onglets du classeur. Cliquer sur une source ouvre l'onglet.",
+    "Population en QPV 2024-2030 : population de référence au 01/01/2020 (Insee), valeurs figées "
+    "détaillées dans l'onglet QPV ; elle ne suit pas le millésime du recensement des autres onglets.",
     "Revenus Filosofi 2021 (Roubaix) : valeurs figées pour comparaison, les onglets Filosofi étant retirés "
     "(données trop anciennes).",
 ]
@@ -192,7 +200,7 @@ def _enumeration(elements: list[str]) -> str:
     return elements[0] if len(elements) == 1 else ", ".join(elements[:-1]) + " et " + elements[-1]
 
 
-def _description_classeur(onglets: dict, nom_territoire: str, mel: bool) -> str:
+def _description_classeur(onglets: dict, nom_territoire: str, mel: bool, qpv: bool = False) -> str:
     """Description de l'ensemble du classeur, selon les onglets réellement présents."""
     echelle = "de la commune (95 communes de la Métropole Européenne de Lille)" if mel else "de l'IRIS"
     contenus = []
@@ -200,6 +208,8 @@ def _description_classeur(onglets: dict, nom_territoire: str, mel: bool) -> str:
     if rp:
         contenus.append(f"le recensement de la population de l'Insee ({_enumeration(rp)})")
     contenus += [libelle for theme, libelle in CONTENUS_AUTRES if theme in onglets]
+    if qpv:
+        contenus.append("population en quartiers prioritaires de la politique de la ville (onglet QPV)")
     millesimes = sorted({MOTIF_ANNEE.match(nom).group(2) for nom in onglets.values()})
     periode = f" Millésimes {millesimes[0]} à {millesimes[-1]}." if len(millesimes) > 1 else ""
     return (
@@ -248,7 +258,7 @@ def ajouter_portrait_roubaix(workbook, territoire: str = "Roubaix") -> None:
     titre = f"Portrait de {nom_territoire}" + (f" · {annee.group(2)}" if annee else "")
     _fusion(ws, f"B2:{fin}2", titre, Font(bold=True, size=20, color=BLEU))
     ws.row_dimensions[2].height = 34
-    _fusion(ws, f"B3:{fin}3", _description_classeur(onglets, nom_territoire, mel), Font(size=11, color=GRIS),
+    _fusion(ws, f"B3:{fin}3", _description_classeur(onglets, nom_territoire, mel, NOM_ONGLET_QPV in workbook.sheetnames), Font(size=11, color=GRIS),
             align=Alignment(wrap_text=True, vertical="top"))
     ws.row_dimensions[3].height = 66
 
@@ -269,7 +279,11 @@ def ajouter_portrait_roubaix(workbook, territoire: str = "Roubaix") -> None:
                 continue
             if calcul == "fixe" and mel:
                 continue
-            if calcul == "fixe":
+            if calcul == "qpv":
+                if NOM_ONGLET_QPV not in workbook.sheetnames:
+                    continue
+                formule = f"='{NOM_ONGLET_QPV}'!{CELLULES_QPV[colonnes]}"
+            elif calcul == "fixe":
                 formule = colonnes[0]
             elif theme not in onglets:
                 continue
@@ -285,7 +299,11 @@ def ajouter_portrait_roubaix(workbook, territoire: str = "Roubaix") -> None:
             b.alignment = Alignment(horizontal="right", vertical="center")
             a.border = b.border = filet
             source = ws[f"{c1}{ligne + 1}"]
-            if calcul == "fixe":
+            if calcul == "qpv":
+                source.value = f"Insee (pop. 2020) et SIG Ville · onglet {NOM_ONGLET_QPV}"
+                source.hyperlink = f"#'{NOM_ONGLET_QPV}'!A1"
+                source.font = Font(size=8, color=GRIS, underline="single")
+            elif calcul == "fixe":
                 source.value = f"{theme} · valeur figée · {colonnes[1]}"
                 source.font = Font(size=8, color=GRIS)
             else:
