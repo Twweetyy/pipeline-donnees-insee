@@ -32,6 +32,7 @@ pipeline-donnees-insee/
 │  ├─ pages_info.py            → Pages Présentation et Detail calcul générées selon le lot
 │  ├─ mise_en_page.py          → Formats, largeurs, hauteurs, couleurs d'en-têtes, ordre des colonnes, volets figés
 │  ├─ portrait_roubaix.py      → Chiffres clés (formules Excel) et description générale du classeur
+│  ├─ qpv.py                   → Onglet QPV (population en quartiers prioritaires 2024-2030, valeurs figées)
 │  ├─ onglets_accueil_sources.py → Onglets Accueil puis Sources (présentation + détail des calculs) en tête
 │  ├─ bpe.py                   → Classeur de la Base permanente des équipements (Roubaix ou MEL)
 │  ├─ export_sig.py            → Export CSV pour SIG
@@ -166,12 +167,19 @@ pipeline-donnees-insee/
 - **Accès IA bloqué au bureau** : depuis le poste de la mairie, toute connexion HTTPS vers une API d'IA (Groq, Mistral…) est coupée pendant la poignée de main TLS, même en partage de connexion (filtrage côté poste). Au bureau : `BDDMAS_LLM=0` dans `.env` ; le module garde correspondance exacte, approchée et cache, les colonnes restantes sont « non résolues » à corriger dans `correspondances_auto.yml`. IA utilisable hors du poste de la mairie (ex. à domicile), sans changement de code
 - **Avertissement UNC** : « Les chemins d'accès UNC ne sont pas pris en charge » au démarrage → sans conséquence
 - **Revenus Filosofi** : le niveau de vie médian (16 080 €) et le taux de pauvreté (47,4 %) de l'onglet Portrait Roubaix sont écrits en dur (`calcul fixe` dans `modules/portrait_roubaix.py`) ; à mettre à jour à la main si l'Insee publie un Filosofi plus récent
+- **QPV** : la population en QPV 2024-2030 (77 620 habitants, 79,2 % de la population municipale de 98 066 au 01/01/2020) et le détail des 3 quartiers sont écrits en dur dans `dictionnaires/qpv_roubaix.yml` (Insee, fiches SIG Ville) ; la population de chaque QPV couvre aussi ses parties hors Roubaix ; à mettre à jour à la main si une nouvelle population de référence paraît
 - **BPE** : la BPE 2024 n'est pas prise en charge (dictionnaire `.xls`) ; sans varmod déposé, celui de 2025 (`dictionnaires/bpe/`) est utilisé
 - **Hook pre-commit** : le hook qui bloque les fichiers de plus de 5 Mo est local au poste (`.git/hooks/`), il n'est pas versionné
 
 ---
 
 ## 6. Historique des Sessions de Travail
+
+### 📅 30 novembre 2026 — Population en quartiers prioritaires (QPV)
+
+- Nouvel onglet **QPV** (Roubaix seulement), placé après l'onglet POP : population municipale (98 066 au 01/01/2020), population résidant en QPV 2024-2030 (77 620) et part (formule, 79,2 %), puis les 3 QPV (QN05980M, QN05969M, QN05981M) avec population, surface, taux de pauvreté, 16-25 ans ni scolarisés ni en emploi, familles monoparentales et lien vers la fiche SIG Ville
+- Bloc **Démographie** de l'Accueil : « Habitants en quartier prioritaire » et « Part des habitants vivant en QPV », en formules vers l'onglet QPV (`calcul qpv` dans `modules/portrait_roubaix.py`)
+- Valeurs figées dans `dictionnaires/qpv_roubaix.yml` (`modules/qpv.py`) : aucune donnée à déposer ; le classeur MEL n'est pas concerné
 
 ### 📅 23 novembre 2026 — Dépôt renommé en pipeline-donnees-insee
 

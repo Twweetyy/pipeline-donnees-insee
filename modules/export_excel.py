@@ -14,6 +14,7 @@ from tqdm.auto import tqdm
 from .pages_info import mettre_a_jour_pages_info
 from .mise_en_page import appliquer_mise_en_page
 from .portrait_roubaix import ajouter_portrait_roubaix
+from .qpv import ajouter_onglet_qpv
 from .onglets_accueil_sources import organiser_onglets_accueil_sources, table_grands_quartiers
 from .perimetre_mel import RENOMMAGES_ZONAGE_MEL, adapter_textes_mel
 
@@ -556,6 +557,9 @@ def _generer_depuis_modele(
         adapter_textes_mel(workbook)
         ajouter_portrait_roubaix(workbook, territoire="MEL")
     else:
+        # Onglet QPV (valeurs figées) juste après l'onglet population, avant l'Accueil qui y renvoie
+        onglet_pop = next((nom for nom in workbook.sheetnames if nom.startswith("POP ")), None)
+        ajouter_onglet_qpv(workbook, apres=onglet_pop)
         ajouter_portrait_roubaix(workbook)
     # Correspondance grand quartier -> IRIS dans Sources : Roubaix seulement (la MEL est par commune)
     grands_quartiers = table_grands_quartiers(dico_fichiers) if perimetre != "mel" else None

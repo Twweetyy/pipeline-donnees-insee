@@ -1,0 +1,50 @@
+# Quartiers prioritaires de la politique de la ville (QPV 2024-2030) de Roubaix.
+# Valeurs figées (pas de fichier à déposer) : à mettre à jour à la main si l'Insee ou l'ANCT publient
+# de nouvelles populations de référence. Utilisé par modules/qpv.py (onglet « QPV » et bloc Démographie de l'Accueil).
+
+commune:
+  code_insee: "59512"
+  nom: Roubaix
+  population_municipale: 98066          # population municipale au 01/01/2020 (référence des QPV 2024)
+  population_municipale_qpv: 77620      # population municipale résidant en QPV 2024-2030
+  part_affichee_pct: 79.2               # part publiée par la fiche SIG Ville (contrôle du calcul)
+  date_reference: "01/01/2020"
+  fiche_sig: https://sig.ville.gouv.fr/territoire/59512
+
+source_insee:
+  titre: "Population communale en QPV (Données sur les quartiers 2024 de la politique de la ville)"
+  lien: https://www.insee.fr/fr/statistiques/8210602?sommaire=8186144
+  precision: >-
+    Populations établies au 1er janvier 2020 en France métropolitaine, authentifiées par l'arrêté du
+    10 juillet 2025 ; découpage communal au 01/01/2022.
+
+# Indicateurs des fiches SIG Ville (consultées le 30/11/2026). La population couvre tout le QPV,
+# y compris ses parties hors de Roubaix : la répartition par commune n'est pas publiée par QPV.
+qpv:
+  - code: QN05980M
+    nom: "Quartier Intercommunal Roubaix-Tourcoing - Blanc Seau - Croix Bas Saint Pierre - Wattrelos Nord"
+    communes: Croix, Roubaix, Tourcoing, Wattrelos
+    population_municipale: 77264
+    surface_ha: 820
+    taux_pauvrete_pct: 51.3
+    part_16_25_ni_scol_ni_emploi_pct: 27.8
+    part_familles_monoparentales_pct: 30.7
+    fiche_sig: https://sig.ville.gouv.fr/territoire/QN05980M
+  - code: QN05969M
+    nom: "Quartier Intercommunal Hautchamps Longchamp - Lionderie - 3 Baudets"
+    communes: Hem, Lys-lez-Lannoy, Roubaix
+    population_municipale: 9726
+    surface_ha: 134
+    taux_pauvrete_pct: 42.0
+    part_16_25_ni_scol_ni_emploi_pct: 31.7
+    part_familles_monoparentales_pct: 36.9
+    fiche_sig: https://sig.ville.gouv.fr/territoire/QN05969M
+  - code: QN05981M
+    nom: Nouveau Roubaix
+    communes: Roubaix
+    population_municipale: 3060
+    surface_ha: 21
+    taux_pauvrete_pct: 49.0
+    part_16_25_ni_scol_ni_emploi_pct: 29.7
+    part_familles_monoparentales_pct: 40.4
+    fiche_sig: https://sig.ville.gouv.fr/territoire/QN05981M
