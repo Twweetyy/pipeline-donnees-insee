@@ -5,7 +5,7 @@
   (ex-onglet « Detail calcul », supprimé), en deuxième ;
 - les onglets thématiques suivent, dans leur ordre habituel.
 
-Pour Roubaix, Sources porte aussi, à droite (colonnes G à I), la correspondance
+Pour Roubaix, Sources porte aussi, à droite (colonnes G à J), la correspondance
 grand quartier -> IRIS (Code IRIS, libellé, grand quartier).
 
 Étape finale du pipeline : les modules précédents travaillent encore sur les noms du modèle Excel.
@@ -17,6 +17,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 NOM_ACCUEIL = "Accueil"
 NOM_SOURCES = "Sources"
+NOM_QPV = "QPV"
 ANCIEN_PRESENTATION = "Présentation"
 ANCIEN_DETAIL = "Detail calcul"
 SEPARATEUR_FORMULE = " -> "
@@ -71,51 +72,75 @@ def _derniere_ligne_remplie(ws) -> int:
     return derniere
 
 
-def table_grands_quartiers(dico_fichiers: dict) -> list[tuple[str, str, str]]:
-    """[(code IRIS, libellé, grand quartier), ...] triés par code, depuis les colonnes de Périmètres_MAS.csv
-    déjà jointes aux données (mêmes valeurs que la colonne « Grands quartiers » des onglets)."""
+def table_grands_quartiers(dico_fichiers: dict) -> list[tuple[str, str, str, str]]:
+    """[(code IRIS, libellé, grand quartier, mairie de quartier), ...] triés par code, depuis les colonnes
+    de Périmètres_MAS.csv déjà jointes aux données (mêmes valeurs que les colonnes grises des onglets)."""
     lignes = {}
     for df in dico_fichiers.values():
         colonnes = getattr(df, "columns", [])
         if not {"IRIS", "Grands quartiers"} <= set(colonnes):
             continue
-        libelles = df["Libellé de l'Iris"] if "Libellé de l'Iris" in colonnes else [None] * len(df)
-        for code, libelle, quartier in zip(df["IRIS"], libelles, df["Grands quartiers"]):
+        vides = [None] * len(df)
+        libelles = df["Libellé de l'Iris"] if "Libellé de l'Iris" in colonnes else vides
+        mairies = df["Mairies de quartiers"] if "Mairies de quartiers" in colonnes else vides
+        for code, libelle, quartier, mairie in zip(df["IRIS"], libelles, df["Grands quartiers"], mairies):
             # IRIS non localisé (59512) ou hors référentiel : pas de grand quartier
             if not isinstance(quartier, str) or not quartier.strip():
                 continue
             code = str(code).strip()
-            lignes.setdefault(code, (code, libelle if isinstance(libelle, str) else "", quartier.strip()))
+            lignes.setdefault(code, (
+                code,
+                libelle if isinstance(libelle, str) else "",
+                quartier.strip(),
+                mairie.strip() if isinstance(mairie, str) else "",
+            ))
     return [lignes[code] for code in sorted(lignes)]
 
 
+NOTE_GRANDS_QUARTIERS = (
+    "L'IRIS est la plus petite zone statistique de l'Insee. Les grands quartiers et les mairies de quartier "
+    "ont leurs propres limites, qui ne coïncident pas toujours avec celles des IRIS : chaque IRIS est rattaché "
+    "au secteur qui le représente le mieux, c'est-à-dire celui qui en couvre la plus grande partie."
+)
+
+
 def _ajouter_grands_quartiers(ws_sources, table) -> None:
-    """Tableau Code IRIS / IRIS / Grand quartier à droite de la page Sources (colonnes G à I).
+    """Tableau Code IRIS / IRIS / Grand quartier / Mairie de quartier à droite de la page Sources (G à J).
 
     Il reprend la charte de la page : bandeau titre comme A1, en-têtes comme la ligne 3,
     lignes comme le tableau des onglets. Un grand quartier à plusieurs IRIS est fusionné
-    verticalement, et les grands quartiers alternent fond bleu clair / fond blanc.
+    verticalement (sa mairie aussi, si elle est la même pour tous ses IRIS), et les grands
+    quartiers alternent fond bleu clair / fond blanc. Une note sous le titre rappelle que les
+    secteurs ne suivent pas exactement les limites des IRIS.
     """
     premiere = 7  # colonne G ; F sert de marge
-    colonnes = range(premiere, premiere + 3)
+    colonnes = range(premiere, premiere + 4)
+    derniere_col = premiere + 3
     style_titre, style_entete, style_ligne = ws_sources["A1"], ws_sources["D3"], ws_sources["D4"]
     police = style_entete.font.name or "Arial"
     bordure = copy(style_ligne.border)
     sans_fond = PatternFill(fill_type=None)
 
     ws_sources.column_dimensions[get_column_letter(premiere - 1)].width = 3
-    for colonne, largeur in zip(colonnes, (13, 24, 36)):
+    for colonne, largeur in zip(colonnes, (13, 24, 34, 18)):
         ws_sources.column_dimensions[get_column_letter(colonne)].width = largeur
 
     # Bandeau titre (ligne 1, comme « Base MAS - INSEE ... »)
-    ws_sources.merge_cells(start_row=1, start_column=premiere, end_row=1, end_column=premiere + 2)
+    ws_sources.merge_cells(start_row=1, start_column=premiere, end_row=1, end_column=derniere_col)
     titre = ws_sources.cell(row=1, column=premiere, value="Grands quartiers et IRIS")
     for colonne in colonnes:
         _copier_style(style_titre, ws_sources.cell(row=1, column=colonne))
     titre.alignment = Alignment(horizontal="center", vertical="center")
 
+    # Note de lecture (ligne 2, entre le titre et les en-têtes)
+    ws_sources.merge_cells(start_row=2, start_column=premiere, end_row=2, end_column=derniere_col)
+    note_lecture = ws_sources.cell(row=2, column=premiere, value=NOTE_GRANDS_QUARTIERS)
+    note_lecture.font = Font(name=police, italic=True, size=9, color="595959")
+    note_lecture.alignment = Alignment(wrap_text=True, vertical="center")
+    ws_sources.row_dimensions[2].height = 38
+
     # En-têtes (ligne 3, alignés sur « Onget disponible / Annee / Description »)
-    for colonne, texte in zip(colonnes, ("Code IRIS", "IRIS", "Grand quartier")):
+    for colonne, texte in zip(colonnes, ("Code IRIS", "IRIS", "Grand quartier", "Mairie de quartier")):
         cellule = ws_sources.cell(row=3, column=colonne, value=texte)
         _copier_style(style_entete, cellule)
         cellule.border = bordure
@@ -123,47 +148,54 @@ def _ajouter_grands_quartiers(ws_sources, table) -> None:
 
     # Une ligne par IRIS ; groupes de grands quartiers consécutifs (ordre des codes)
     groupes = []
-    for code, libelle, quartier in table:
+    for code, libelle, quartier, mairie in table:
         if groupes and groupes[-1][0] == quartier:
-            groupes[-1][1].append((code, libelle))
+            groupes[-1][1].append((code, libelle, mairie))
         else:
-            groupes.append((quartier, [(code, libelle)]))
+            groupes.append((quartier, [(code, libelle, mairie)]))
 
     ligne = 4
     for rang, (quartier, iris) in enumerate(groupes):
         fond = copy(style_ligne.fill) if rang % 2 == 0 else sans_fond
         debut = ligne
-        for code, libelle in iris:
+        # Mairie fusionnée avec le grand quartier quand tous ses IRIS en dépendent
+        mairie_commune = len({mairie for _, _, mairie in iris}) == 1
+        for code, libelle, mairie in iris:
             # Lignes séparatrices très basses de la partie gauche : remontées pour rester lisibles
             if (ws_sources.row_dimensions[ligne].height or 15) < 15:
                 ws_sources.row_dimensions[ligne].height = 15
-            for colonne, valeur in zip(colonnes, (code, libelle, quartier if ligne == debut else None)):
+            for colonne, valeur in zip(colonnes, (
+                code, libelle, quartier if ligne == debut else None,
+                mairie if ligne == debut or not mairie_commune else None,
+            )):
                 cellule = ws_sources.cell(row=ligne, column=colonne, value=valeur)
                 cellule.font = Font(name=police, size=10, color=copy(style_ligne.font.color),
-                                    bold=colonne != premiere + 1)
+                                    bold=colonne in (premiere, premiere + 2))
                 cellule.fill = copy(fond)
                 cellule.border = bordure
                 cellule.alignment = Alignment(
-                    horizontal="center" if colonne == premiere else "left",
-                    vertical="center", wrap_text=True, indent=0 if colonne == premiere else 1,
+                    horizontal="center" if colonne in (premiere, derniere_col) else "left",
+                    vertical="center", wrap_text=True, indent=0 if colonne in (premiere, derniere_col) else 1,
                 )
             ws_sources.cell(row=ligne, column=premiere).number_format = "@"
             ligne += 1
         if ligne - debut > 1:
             ws_sources.merge_cells(start_row=debut, start_column=premiere + 2, end_row=ligne - 1, end_column=premiere + 2)
+            if mairie_commune:
+                ws_sources.merge_cells(start_row=debut, start_column=derniere_col, end_row=ligne - 1, end_column=derniere_col)
 
-    nb_quartiers = len({quartier for _, _, quartier in table})
+    nb_quartiers = len({ligne_table[2] for ligne_table in table})
     note = ws_sources.cell(
         row=ligne + 1, column=premiere,
         value=f"{nb_quartiers} grands quartiers, {len(table)} IRIS",
     )
-    ws_sources.merge_cells(start_row=ligne + 1, start_column=premiere, end_row=ligne + 1, end_column=premiere + 2)
+    ws_sources.merge_cells(start_row=ligne + 1, start_column=premiere, end_row=ligne + 1, end_column=derniere_col)
     note.font = Font(name=police, italic=True, size=9, color="595959")
     note.alignment = Alignment(wrap_text=True, vertical="top")
 
     if ws_sources.print_area:
         bas = max(ws_sources.max_row, ligne + 1)
-        ws_sources.print_area = f"A1:{get_column_letter(premiere + 2)}{bas}"
+        ws_sources.print_area = f"A1:{get_column_letter(derniere_col)}{bas}"
 
 
 def _ajouter_detail_calcul(ws_sources, themes) -> None:
@@ -248,7 +280,8 @@ def organiser_onglets_accueil_sources(workbook, grands_quartiers=None) -> None:
     if ANCIEN_DETAIL in workbook.sheetnames:
         del workbook[ANCIEN_DETAIL]
 
-    for position, nom in enumerate(n for n in (NOM_ACCUEIL, NOM_SOURCES) if n in workbook.sheetnames):
+    # Accueil, Sources, puis QPV (Roubaix) en troisième position
+    for position, nom in enumerate(n for n in (NOM_ACCUEIL, NOM_SOURCES, NOM_QPV) if n in workbook.sheetnames):
         ws = workbook[nom]
         workbook.move_sheet(ws, offset=position - workbook.sheetnames.index(nom))
 
