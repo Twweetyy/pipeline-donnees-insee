@@ -17,6 +17,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 NOM_ACCUEIL = "Accueil"
 NOM_SOURCES = "Sources"
+NOM_QPV = "QPV"
 ANCIEN_PRESENTATION = "Présentation"
 ANCIEN_DETAIL = "Detail calcul"
 SEPARATEUR_FORMULE = " -> "
@@ -279,7 +280,8 @@ def organiser_onglets_accueil_sources(workbook, grands_quartiers=None) -> None:
     if ANCIEN_DETAIL in workbook.sheetnames:
         del workbook[ANCIEN_DETAIL]
 
-    for position, nom in enumerate(n for n in (NOM_ACCUEIL, NOM_SOURCES) if n in workbook.sheetnames):
+    # Accueil, Sources, puis QPV (Roubaix) en troisième position
+    for position, nom in enumerate(n for n in (NOM_ACCUEIL, NOM_SOURCES, NOM_QPV) if n in workbook.sheetnames):
         ws = workbook[nom]
         workbook.move_sheet(ws, offset=position - workbook.sheetnames.index(nom))
 

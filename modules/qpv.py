@@ -22,7 +22,7 @@ COLONNES_QPV = [
     ("Code QPV", 12), ("Nom du quartier prioritaire", 46), ("Communes concernées", 26),
     ("Population municipale du QPV (toutes communes)", 16), ("Surface (ha)", 10),
     ("Taux de pauvreté (seuil de 60 %)", 13), ("Part des 16-25 ans ni scolarisés ni en emploi", 15),
-    ("Part de familles monoparentales", 14), ("Fiche SIG Ville", 14),
+    ("Part de familles monoparentales", 14), ("Fiche SIG Ville", 40),
 ]
 
 
@@ -45,8 +45,10 @@ def _bandeau(ws, ligne: int, texte: str, couleur: str = BLEU_DEMO) -> None:
     ws.row_dimensions[ligne].height = 22
 
 
-def _lien(cellule, texte: str, url: str) -> None:
-    cellule.value = texte
+def _lien(cellule, texte: str | None, url: str) -> None:
+    """Lien cliquable. texte None : l'adresse est affichée en clair (Excel refuse d'ouvrir
+    certains sites, comme SIG Ville, depuis un clic ; l'adresse se copie alors dans le navigateur)."""
+    cellule.value = texte or url
     cellule.hyperlink = url
     cellule.font = Font(size=9, color="0563C1", underline="single")
 
@@ -90,7 +92,7 @@ def ajouter_onglet_qpv(workbook, chemin=None, apres: str | None = None) -> str |
         ("population", f"Population municipale (au {commune['date_reference']})",
          commune["population_municipale"], "#,##0", ("Insee", insee["lien"])),
         ("population_qpv", "Population municipale résidant en QPV 2024-2030",
-         commune["population_municipale_qpv"], "#,##0", ("SIG Ville", commune["fiche_sig"])),
+         commune["population_municipale_qpv"], "#,##0", (None, commune["fiche_sig"])),
         ("part_qpv", "Part de la population municipale vivant en quartier prioritaire",
          f"={CELLULES['population_qpv']}/{CELLULES['population']}", "0.0 %", ("Calcul", None)),
     ]
@@ -138,7 +140,7 @@ def ajouter_onglet_qpv(workbook, chemin=None, apres: str | None = None) -> str |
             if fmt:
                 c.number_format = fmt
         lien = ws.cell(row=ligne, column=2 + len(valeurs))
-        _lien(lien, "Fiche", q["fiche_sig"])
+        _lien(lien, None, q["fiche_sig"])
         lien.border = filet
         lien.alignment = Alignment(horizontal="center", vertical="center")
         ws.row_dimensions[ligne].height = 32
