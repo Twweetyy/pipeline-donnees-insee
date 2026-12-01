@@ -40,7 +40,7 @@ dictionnaires/meta/*/sources_brutes_meta/
 # ===== Fichiers sensibles =====
 .env
 .gitmessage
-
+README.html
 # ===== Fichiers générés (classeurs Excel de sortie) =====
 !TAB_BDDMAS_INSEE2022_MODELE.xlsx
 
